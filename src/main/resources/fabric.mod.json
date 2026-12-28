@@ -2,13 +2,14 @@
   "schemaVersion": 1,
   "id": "fullbright",
   "version": "${version}",
-  "name": "Fullbright",
-  "description": "A lightweight client-side Fullbright toggle and menu.",
-  "authors": ["Fullbright"],
+  "name": "RasterHub",
+  "description": "RasterHub client-side utility and visual modules.",
+  "authors": ["RasterHub"],
   "environment": "client",
   "entrypoints": {
     "client": ["ru.fullbright.FullbrightClient"]
   },
+  "mixins": ["fullbright.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "1.21.11",
