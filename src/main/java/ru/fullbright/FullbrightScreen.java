@@ -17,7 +17,9 @@ public final class FullbrightScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        // Avoid renderBackground(): its blur conflicts with the superclass screen render path.
+        context.fill(0, 0, width, height, 0x99000000);
+
         int left = width / 2 - 105;
         int top = height / 2 - 62;
 
@@ -33,7 +35,6 @@ public final class FullbrightScreen extends Screen {
         context.drawText(textRenderer, state, bx + 151, by + 9, PURPLE, false);
 
         context.drawText(textRenderer, "INSERT  -  close menu", left + 14, top + 101, 0xFFAAA4B8, false);
-        super.render(context, mouseX, mouseY, delta);
     }
 
     @Override
