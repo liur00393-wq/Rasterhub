@@ -12,6 +12,7 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import org.lwjgl.glfw.GLFW;
@@ -118,7 +119,7 @@ public final class FullbrightClient implements ClientModInitializer {
         if (maceSlot < 0) return;
         LivingEntity target = nearestTarget(client, maceRange);
         if (target == null) return;
-        player.getInventory().selectedSlot = maceSlot;
+        player.getInventory().setSelectedSlot(maceSlot);
         aimAt(player, target, Math.max(0.25F, aimStrength));
         if (player.isOnGround() && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
             player.jump();
