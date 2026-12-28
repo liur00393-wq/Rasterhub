@@ -11,74 +11,88 @@ public final class FullbrightScreen extends Screen {
     private static final int BUTTON = 0xFF292536;
     private static final int BUTTON_ON = 0xFF56318A;
     private static final String[] CATEGORIES = {"Combat", "Movement", "Render", "Player", "Misc"};
-    private int selectedCategory = 2;
+    private int selectedCategory = 1;
 
-    public FullbrightScreen() {
-        super(Text.literal("RasterHub"));
-    }
+    public FullbrightScreen() { super(Text.literal("RasterHub")); }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0x99000000);
-        int left = width / 2 - 150, top = height / 2 - 94;
-        int right = left + 300, bottom = top + 188;
+        int left = width / 2 - 174, top = height / 2 - 119;
+        int right = left + 348, bottom = top + 238;
         context.fill(left, top, right, bottom, PANEL);
         context.fill(left, top, right, top + 2, PURPLE);
-        context.fill(left, top + 25, left + 88, bottom, 0xE0100F18);
+        context.fill(left, top + 25, left + 96, bottom, 0xE0100F18);
         context.drawText(textRenderer, "RASTERHUB", left + 12, top + 10, 0xFFFFFFFF, false);
         context.drawText(textRenderer, "1.21.11", right - 48, top + 10, 0xFFAAA4B8, false);
 
         for (int i = 0; i < CATEGORIES.length; i++) {
-            int y = top + 36 + i * 27;
+            int y = top + 38 + i * 31;
             boolean selected = selectedCategory == i;
-            context.fill(left + 7, y - 4, left + 81, y + 17, selected ? BUTTON_ON : 0x00000000);
-            context.drawText(textRenderer, CATEGORIES[i], left + 14, y + 2,
+            context.fill(left + 7, y - 4, left + 89, y + 18, selected ? BUTTON_ON : 0x00000000);
+            context.drawText(textRenderer, CATEGORIES[i], left + 13, y + 3,
                     selected ? 0xFFFFFFFF : 0xFFAAA4B8, false);
         }
 
-        int contentX = left + 102;
-        context.drawText(textRenderer, CATEGORIES[selectedCategory], contentX, top + 39, PURPLE, false);
-        if (selectedCategory == 2) {
-            drawModule(context, contentX, top + 61, "Fullbright", FullbrightClient.enabled,
-                    "Maximum world brightness");
-        } else if (selectedCategory == 1) {
-            drawModule(context, contentX, top + 61, "AutoSprint", FullbrightClient.autoSprint,
-                    "Sprint while moving forward");
-        } else {
-            context.drawText(textRenderer, "No modules implemented yet", contentX, top + 67,
-                    0xFFAAA4B8, false);
+        int x = left + 111;
+        context.drawText(textRenderer, CATEGORIES[selectedCategory], x, top + 39, PURPLE, false);
+        int y = top + 62;
+        switch (selectedCategory) {
+            case 0 -> drawInfo(context, x, y, "Combat modules are not enabled in this build.");
+            case 1 -> {
+                drawModule(context, x, y, "AutoSprint", FullbrightClient.autoSprint, "Sprint while moving forward");
+                drawModule(context, x, y + 39, "Speed", FullbrightClient.speed, "Small ground movement boost");
+                drawModule(context, x, y + 78, "NoFall", FullbrightClient.noFall, "Client fall-distance reset; server may override");
+                drawModule(context, x, y + 117, "CreativeFly", FullbrightClient.creativeFly, "Works only when flight is allowed");
+            }
+            case 2 -> {
+                drawModule(context, x, y, "Fullbright", FullbrightClient.enabled, "Maximum world brightness");
+                drawModule(context, x, y + 39, "PlayerGlow", FullbrightClient.playerGlow, "Highlight other players");
+            }
+            case 3 -> drawInfo(context, x, y, "Player utilities are being developed.");
+            case 4 -> drawInfo(context, x, y, "No additional utilities in this build.");
         }
         context.drawText(textRenderer, "INSERT  -  close", left + 12, bottom - 17, 0xFFAAA4B8, false);
     }
 
+    private void drawInfo(DrawContext context, int x, int y, String message) {
+        context.drawText(textRenderer, message, x, y + 7, 0xFFAAA4B8, false);
+    }
+
     private void drawModule(DrawContext context, int x, int y, String name, boolean active, String description) {
-        context.fill(x, y, x + 181, y + 34, active ? BUTTON_ON : BUTTON);
-        context.drawText(textRenderer, name, x + 10, y + 6, 0xFFFFFFFF, false);
-        context.drawText(textRenderer, active ? "ON" : "OFF", x + 145, y + 6, PURPLE, false);
-        context.drawText(textRenderer, description, x + 10, y + 20, 0xFFAAA4B8, false);
+        context.fill(x, y, x + 220, y + 34, active ? BUTTON_ON : BUTTON);
+        context.drawText(textRenderer, name, x + 10, y + 5, 0xFFFFFFFF, false);
+        context.drawText(textRenderer, active ? "ON" : "OFF", x + 184, y + 5, PURPLE, false);
+        context.drawText(textRenderer, description, x + 10, y + 19, 0xFFAAA4B8, false);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubleClick) {
-        double mouseX = click.x(), mouseY = click.y();
+        double mx = click.x(), my = click.y();
         if (click.button() == 0) {
-            int left = width / 2 - 150, top = height / 2 - 94;
+            int left = width / 2 - 174, top = height / 2 - 119;
             for (int i = 0; i < CATEGORIES.length; i++) {
-                int y = top + 36 + i * 27;
-                if (mouseX >= left + 7 && mouseX <= left + 81 && mouseY >= y - 4 && mouseY <= y + 17) {
+                int y = top + 38 + i * 31;
+                if (mx >= left + 7 && mx <= left + 89 && my >= y - 4 && my <= y + 18) {
                     selectedCategory = i;
                     return true;
                 }
             }
-            int bx = left + 102, by = top + 61;
-            if (mouseX >= bx && mouseX <= bx + 181 && mouseY >= by && mouseY <= by + 34) {
-                if (selectedCategory == 2) {
-                    FullbrightClient.toggle();
+            int x = left + 111, y = top + 62;
+            if (mx >= x && mx <= x + 220) {
+                int row = (int) ((my - y) / 39);
+                if (selectedCategory == 1 && row >= 0 && row <= 3 && my >= y + row * 39 && my <= y + row * 39 + 34) {
+                    switch (row) {
+                        case 0 -> FullbrightClient.toggleAutoSprint();
+                        case 1 -> FullbrightClient.toggleSpeed();
+                        case 2 -> FullbrightClient.toggleNoFall();
+                        case 3 -> FullbrightClient.toggleCreativeFly();
+                    }
                     return true;
                 }
-                if (selectedCategory == 1) {
-                    FullbrightClient.toggleAutoSprint();
-                    return true;
+                if (selectedCategory == 2) {
+                    if (my >= y && my <= y + 34) { FullbrightClient.toggleFullbright(); return true; }
+                    if (my >= y + 39 && my <= y + 73) { FullbrightClient.togglePlayerGlow(); return true; }
                 }
             }
         }
@@ -86,7 +100,5 @@ public final class FullbrightScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
-        return false;
-    }
+    public boolean shouldPause() { return false; }
 }
