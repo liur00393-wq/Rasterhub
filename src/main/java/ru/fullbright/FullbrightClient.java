@@ -69,8 +69,13 @@ public final class FullbrightClient implements ClientModInitializer {
     }
     private static float[] anglesTo(PlayerEntity player, LivingEntity target) {
         double dx = target.getX() - player.getX();
-        double dy = target.getEyeY() - player.getEyeY();
-        double dz = target.getZ() - player.getZ();
+        var hitbox = target.getBoundingBox();
+        double aimX = (hitbox.minX + hitbox.maxX) * 0.5;
+        double aimY = (hitbox.minY + hitbox.maxY) * 0.5;
+        double aimZ = (hitbox.minZ + hitbox.maxZ) * 0.5;
+        dx = aimX - player.getX();
+        double dy = aimY - player.getEyeY();
+        double dz = aimZ - player.getZ();
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         return new float[]{(float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0),
                 (float)-Math.toDegrees(Math.atan2(dy, horizontal))};
@@ -115,7 +120,8 @@ public final class FullbrightClient implements ClientModInitializer {
         if (noFall && player.fallDistance > noFallThreshold) player.fallDistance = 0.0F;
         if (creativeFly && player.getAbilities().allowFlying) player.getAbilities().flying = true;
 
-        if ((killAura || aimAssist) && client.currentScreen == null && client.interactionManager != null) {
+        // Auto Mace owns rotation while active; otherwise KillAura takes priority over AimAssist.
+        if (!autoMace && (killAura || aimAssist) && client.currentScreen == null && client.interactionManager != null) {
             LivingEntity target = nearestTarget(client, auraRange);
             if (target != null) {
                 aimAt(client, player, target, aimStrength);
