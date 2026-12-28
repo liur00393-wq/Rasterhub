@@ -10,7 +10,6 @@ import org.lwjgl.glfw.GLFW;
 public final class FullbrightClient implements ClientModInitializer {
     public static boolean enabled = false;
     public static boolean autoSprint = false;
-    private static double previousGamma = 1.0;
     private static KeyBinding openMenuKey;
 
     @Override
@@ -41,16 +40,10 @@ public final class FullbrightClient implements ClientModInitializer {
     }
 
     public static void toggle() {
+        enabled = !enabled;
         var client = net.minecraft.client.MinecraftClient.getInstance();
-        if (client == null) return;
-        var gamma = client.options.getGamma();
-        if (!enabled) {
-            previousGamma = gamma.getValue();
-            gamma.setValue(16.0);
-            enabled = true;
-        } else {
-            gamma.setValue(previousGamma);
-            enabled = false;
+        if (client != null && client.world != null) {
+            client.worldRenderer.reload();
         }
     }
 
