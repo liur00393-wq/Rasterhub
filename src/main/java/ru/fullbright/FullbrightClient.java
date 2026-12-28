@@ -11,6 +11,8 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.MathHelper;
@@ -28,6 +30,9 @@ public final class FullbrightClient implements ClientModInitializer {
     public static float noFallThreshold = 2.0F;
     private static KeyBinding openMenuKey;
     private static int auraDelay, maceDelay;
+    private static float silentYaw, silentPitch;
+    private static boolean silentInitialized;
+    private static int macePhase, macePhaseTicks, maceSlot = -1, windSlot = -1;
 
     @Override public void onInitializeClient() {
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -69,10 +74,30 @@ public final class FullbrightClient implements ClientModInitializer {
         return new float[]{(float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0),
                 (float)-Math.toDegrees(Math.atan2(dy, horizontal))};
     }
-    private static void aimAt(PlayerEntity player, LivingEntity target, float strength) {
+    // Server-side rotation packet: the local camera/player yaw and pitch are never changed.
+    private static void sendSilentRotation(MinecraftClient client, PlayerEntity player, float yaw, float pitch) {
+        if (client.getNetworkHandler() != null) {
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                    yaw, MathHelper.clamp(pitch, -90.0F, 90.0F), player.isOnGround(), false));
+        }
+    }
+
+    private static void aimAt(MinecraftClient client, PlayerEntity player, LivingEntity target, float strength) {
         float[] a = anglesTo(player, target);
-        player.setYaw(player.getYaw() + MathHelper.wrapDegrees(a[0] - player.getYaw()) * strength);
-        player.setPitch(player.getPitch() + (a[1] - player.getPitch()) * strength);
+        if (!silentInitialized) {
+            silentYaw = player.getYaw();
+            silentPitch = player.getPitch();
+            silentInitialized = true;
+        }
+        silentYaw += MathHelper.wrapDegrees(a[0] - silentYaw) * strength;
+        silentPitch += (a[1] - silentPitch) * strength;
+        sendSilentRotation(client, player, silentYaw, silentPitch);
+    }
+
+    private static void selectSlot(MinecraftClient client, PlayerEntity player, int slot) {
+        if (slot < 0 || slot > 8 || client.getNetworkHandler() == null) return;
+        player.getInventory().setSelectedSlot(slot);
+        client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
     }
     private static void tickModules(MinecraftClient client) {
         if (client.player == null || client.world == null) return;
@@ -92,10 +117,10 @@ public final class FullbrightClient implements ClientModInitializer {
         if ((killAura || aimAssist) && client.currentScreen == null && client.interactionManager != null) {
             LivingEntity target = nearestTarget(client, auraRange);
             if (target != null) {
-                aimAt(player, target, aimStrength);
+                aimAt(client, player, target, aimStrength);
                 float[] desired = anglesTo(player, target);
-                float yawError = Math.abs(MathHelper.wrapDegrees(desired[0] - player.getYaw()));
-                float pitchError = Math.abs(desired[1] - player.getPitch());
+                float yawError = Math.abs(MathHelper.wrapDegrees(desired[0] - silentYaw));
+                float pitchError = Math.abs(desired[1] - silentPitch);
                 if (killAura && auraDelay <= 0 && yawError < 22.0F && pitchError < 18.0F
                         && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
                     client.interactionManager.attackEntity(player, target);
@@ -108,29 +133,63 @@ public final class FullbrightClient implements ClientModInitializer {
         renderEsp(client);
         if (auraDelay > 0) auraDelay--;
         if (maceDelay > 0) maceDelay--;
+        if (!killAura && !aimAssist && !autoMace) silentInitialized = false;
     }
 
     private static void tickAutoMace(MinecraftClient client) {
         PlayerEntity player = client.player;
-        int maceSlot = -1;
-        for (int i = 0; i < 9; i++) {
-            if (player.getInventory().getStack(i).isOf(Items.MACE)) { maceSlot = i; break; }
-        }
-        if (maceSlot < 0) return;
         LivingEntity target = nearestTarget(client, maceRange);
-        if (target == null) return;
-        player.getInventory().setSelectedSlot(maceSlot);
-        aimAt(player, target, Math.max(0.25F, aimStrength));
-        if (player.isOnGround() && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
-            player.jump();
+        if (target == null) { macePhase = 0; return; }
+
+        if (macePhase == 0) {
+            maceSlot = -1;
+            windSlot = -1;
+            for (int i = 0; i < 9; i++) {
+                if (player.getInventory().getStack(i).isOf(Items.MACE)) maceSlot = i;
+                if (player.getInventory().getStack(i).isOf(Items.WIND_CHARGE)) windSlot = i;
+            }
+            // Auto Mace requires both items in the hotbar.
+            if (maceSlot < 0 || windSlot < 0 || maceDelay > 0 || !player.isOnGround()) return;
+            selectSlot(client, player, windSlot);
+            // Throw the Wind Charge straight down without moving the local camera.
+            sendSilentRotation(client, player, player.getYaw(), 90.0F);
+            client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+            player.swingHand(Hand.MAIN_HAND);
+            macePhase = 1;
+            macePhaseTicks = 0;
             return;
         }
-        if (player.getVelocity().y < -0.12 && player.fallDistance >= 1.5F
-                && player.distanceTo(target) <= 3.6F && maceDelay <= 0
-                && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
+
+        macePhaseTicks++;
+        if (macePhase == 1) {
+            // Let the use-item packet leave first, then switch back to the mace.
+            selectSlot(client, player, maceSlot);
+            macePhase = 2;
+            macePhaseTicks = 0;
+            return;
+        }
+
+        aimAt(client, player, target, Math.max(0.25F, aimStrength));
+        if (macePhase == 2) {
+            // Wait for the Wind Charge explosion to launch the player.
+            if (player.getVelocity().y > 0.05 || player.fallDistance > 0.2F) macePhase = 3;
+            else if (macePhaseTicks > 24) macePhase = 0;
+            return;
+        }
+
+        if (player.isOnGround()) { macePhase = 0; return; }
+        float[] desired = anglesTo(player, target);
+        float yawError = Math.abs(MathHelper.wrapDegrees(desired[0] - silentYaw));
+        float pitchError = Math.abs(desired[1] - silentPitch);
+        if (player.getVelocity().y < -0.08 && player.fallDistance >= 1.5F
+                && player.distanceTo(target) <= 3.8F && yawError < 14.0F && pitchError < 14.0F
+                && maceDelay <= 0 && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
             client.interactionManager.attackEntity(player, target);
             player.swingHand(Hand.MAIN_HAND);
             maceDelay = 8;
+            macePhase = 0;
+        } else if (macePhaseTicks > 80) {
+            macePhase = 0;
         }
     }
 
@@ -161,5 +220,5 @@ public final class FullbrightClient implements ClientModInitializer {
     public static void toggleKillAura(){killAura=!killAura;}
     public static void toggleAimAssist(){aimAssist=!aimAssist;}
     public static void toggleEsp(){esp=!esp;}
-    public static void toggleAutoMace(){autoMace=!autoMace;}
+    public static void toggleAutoMace(){autoMace=!autoMace;if(!autoMace)macePhase=0;}
 }
