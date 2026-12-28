@@ -9,6 +9,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class FullbrightClient implements ClientModInitializer {
     public static boolean enabled = false;
+    public static boolean autoSprint = false;
     private static double previousGamma = 1.0;
     private static KeyBinding openMenuKey;
 
@@ -29,6 +30,13 @@ public final class FullbrightClient implements ClientModInitializer {
                     client.setScreen(null);
                 }
             }
+
+            if (autoSprint && client.player != null && client.currentScreen == null
+                    && client.options.forwardKey.isPressed()
+                    && !client.player.isSneaking()
+                    && client.player.getHungerManager().getFoodLevel() > 6) {
+                client.player.setSprinting(true);
+            }
         });
     }
 
@@ -43,6 +51,14 @@ public final class FullbrightClient implements ClientModInitializer {
         } else {
             gamma.setValue(previousGamma);
             enabled = false;
+        }
+    }
+
+    public static void toggleAutoSprint() {
+        autoSprint = !autoSprint;
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (!autoSprint && client != null && client.player != null) {
+            client.player.setSprinting(false);
         }
     }
 }
