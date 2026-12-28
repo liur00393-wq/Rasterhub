@@ -3,22 +3,17 @@ package ru.fullbright;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.DrawStyle;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import org.lwjgl.glfw.GLFW;
 
 public final class FullbrightClient implements ClientModInitializer {
@@ -43,7 +38,6 @@ public final class FullbrightClient implements ClientModInitializer {
             }
             tickModules(client);
         });
-        WorldRenderEvents.AFTER_ENTITIES.register(FullbrightClient::renderEsp);
     }
 
     private static boolean isHostile(LivingEntity e) {
@@ -110,6 +104,7 @@ public final class FullbrightClient implements ClientModInitializer {
             }
         }
         if (autoMace && client.currentScreen == null && client.interactionManager != null) tickAutoMace(client);
+        renderEsp(client);
         if (auraDelay > 0) auraDelay--;
         if (maceDelay > 0) maceDelay--;
     }
@@ -138,29 +133,22 @@ public final class FullbrightClient implements ClientModInitializer {
         }
     }
 
-    private static void renderEsp(net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || (!esp && !playerGlow)
-                || context.matrices() == null || context.consumers() == null) return;
-        MatrixStack matrices = context.matrices();
-        Vec3d camera = client.gameRenderer.getCamera().getPos();
-        VertexConsumer lines = context.consumers().getBuffer(RenderLayer.getLines());
-        matrices.push();
-        matrices.translate(-camera.x, -camera.y, -camera.z);
-        for (LivingEntity entity : client.world.getEntitiesByClass(LivingEntity.class,
-                client.player.getBoundingBox().expand(espRange),
-                e -> e != client.player && e.isAlive() && client.player.distanceTo(e) <= espRange)) {
-            boolean show = entity instanceof PlayerEntity ? (espPlayers || playerGlow)
-                    : entity instanceof AnimalEntity ? (espAnimals || playerGlow)
-                    : (espHostile || playerGlow) && isHostile(entity);
-            if (!show) continue;
-            float red = entity instanceof PlayerEntity ? 0.75F : entity instanceof AnimalEntity ? 0.25F : 1.0F;
-            float green = entity instanceof PlayerEntity ? 0.25F : entity instanceof AnimalEntity ? 1.0F : 0.2F;
-            float blue = entity instanceof PlayerEntity ? 1.0F : entity instanceof AnimalEntity ? 0.35F : 0.15F;
-            WorldRenderer.drawBox(matrices, lines, entity.getBoundingBox().expand(0.04),
-                    red, green, blue, 0.95F);
+    private static void renderEsp(MinecraftClient client) {
+        if (client.player == null || client.world == null || (!esp && !playerGlow)) return;
+        try (var scope = client.worldRenderer.startDrawingGizmos()) {
+            for (LivingEntity entity : client.world.getEntitiesByClass(LivingEntity.class,
+                    client.player.getBoundingBox().expand(espRange),
+                    e -> e != client.player && e.isAlive() && client.player.distanceTo(e) <= espRange)) {
+                boolean show = entity instanceof PlayerEntity ? (espPlayers || playerGlow)
+                        : entity instanceof AnimalEntity ? (espAnimals || playerGlow)
+                        : (espHostile || playerGlow) && isHostile(entity);
+                if (!show) continue;
+                int color = entity instanceof PlayerEntity ? 0xFFB65CFF
+                        : entity instanceof AnimalEntity ? 0xFF48E58A : 0xFFFF5B5B;
+                GizmoDrawing.box(entity.getBoundingBox().expand(0.04),
+                        DrawStyle.stroked(color, 2.0F)).ignoreOcclusion().withLifespan(2);
+            }
         }
-        matrices.pop();
     }
 
     public static void toggleFullbright() { enabled=!enabled; MinecraftClient c=MinecraftClient.getInstance(); if(c.world!=null)c.worldRenderer.reload(); }
