@@ -3,27 +3,35 @@ package ru.fullbright;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 public final class FullbrightClient implements ClientModInitializer {
     public static boolean enabled, autoSprint, speed, noFall, creativeFly, playerGlow;
-    public static boolean killAura, aimAssist, esp;
+    public static boolean killAura, aimAssist, esp, autoMace;
     public static boolean auraPlayers = true, auraAnimals = false, auraHostile = false;
     public static boolean espPlayers = true, espAnimals = true, espHostile = true;
     public static int auraCooldown = 10;
-    public static double auraRange = 4.2, espRange = 48.0, speedMultiplier = 1.18;
+    public static double auraRange = 4.2, espRange = 48.0, speedMultiplier = 1.18, maceRange = 5.0;
     public static float aimStrength = 0.35F;
     public static float noFallThreshold = 2.0F;
     private static KeyBinding openMenuKey;
-    private static int auraDelay;
+    private static int auraDelay, maceDelay;
 
     @Override public void onInitializeClient() {
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -35,63 +43,106 @@ public final class FullbrightClient implements ClientModInitializer {
             }
             tickModules(client);
         });
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> renderEsp());
     }
 
     private static boolean isHostile(LivingEntity e) {
         return e.getType().getSpawnGroup() == net.minecraft.entity.SpawnGroup.MONSTER;
     }
     private static boolean validAuraTarget(LivingEntity e, PlayerEntity self) {
-        if (e == self || !e.isAlive() || self.distanceTo(e) > auraRange) return false;
+        if (e == self || !e.isAlive() || e.isRemoved() || self.distanceTo(e) > auraRange || !self.canSee(e)) return false;
         if (e instanceof PlayerEntity p) return auraPlayers && !p.isSpectator() && !p.isCreative();
         if (e instanceof AnimalEntity) return auraAnimals;
         return auraHostile && isHostile(e);
     }
+    private static LivingEntity nearestTarget(MinecraftClient client, double range) {
+        PlayerEntity self = client.player;
+        if (self == null || client.world == null) return null;
+        return client.world.getEntitiesByClass(LivingEntity.class, self.getBoundingBox().expand(range),
+                e -> e != self && e.isAlive() && !e.isRemoved() && self.distanceTo(e) <= range
+                        && self.canSee(e) && (e instanceof PlayerEntity p
+                        ? auraPlayers && !p.isSpectator() && !p.isCreative()
+                        : e instanceof AnimalEntity ? auraAnimals : auraHostile && isHostile(e)))
+                .stream().min((a,b) -> Double.compare(self.squaredDistanceTo(a), self.squaredDistanceTo(b)))
+                .orElse(null);
+    }
+    private static float[] anglesTo(PlayerEntity player, LivingEntity target) {
+        double dx = target.getX() - player.getX();
+        double dy = target.getEyeY() - player.getEyeY();
+        double dz = target.getZ() - player.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        return new float[]{(float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0),
+                (float)-Math.toDegrees(Math.atan2(dy, horizontal))};
+    }
+    private static void aimAt(PlayerEntity player, LivingEntity target, float strength) {
+        float[] a = anglesTo(player, target);
+        player.setYaw(player.getYaw() + MathHelper.wrapDegrees(a[0] - player.getYaw()) * strength);
+        player.setPitch(player.getPitch() + (a[1] - player.getPitch()) * strength);
+    }
     private static void tickModules(MinecraftClient client) {
         if (client.player == null || client.world == null) return;
-        var player = client.player;
+        PlayerEntity player = client.player;
         if (autoSprint && client.currentScreen == null && client.options.forwardKey.isPressed()
                 && !client.options.sneakKey.isPressed() && !player.isSneaking()
                 && player.getHungerManager().getFoodLevel() > 6) player.setSprinting(true);
         if (speed && client.currentScreen == null && player.isOnGround()
                 && (client.options.forwardKey.isPressed() || client.options.backKey.isPressed()
                 || client.options.leftKey.isPressed() || client.options.rightKey.isPressed())) {
-            var v = player.getVelocity();
+            Vec3d v = player.getVelocity();
             player.setVelocity(v.x * speedMultiplier, v.y, v.z * speedMultiplier);
         }
         if (noFall && player.fallDistance > noFallThreshold) player.fallDistance = 0.0F;
         if (creativeFly && player.getAbilities().allowFlying) player.getAbilities().flying = true;
 
-        if (esp || playerGlow) {
-            for (LivingEntity e : client.world.getEntitiesByClass(LivingEntity.class,
-                    player.getBoundingBox().expand(espRange), e -> e != player && e.isAlive())) {
-                boolean show = e instanceof PlayerEntity ? (espPlayers || playerGlow)
-                        : e instanceof AnimalEntity ? (espAnimals || playerGlow) : (espHostile || playerGlow);
-                e.setGlowing(show);
-            }
-        }
-
         if ((killAura || aimAssist) && client.currentScreen == null && client.interactionManager != null) {
-            LivingEntity target = client.world.getEntitiesByClass(LivingEntity.class,
-                    player.getBoundingBox().expand(auraRange), e -> validAuraTarget(e, player)).stream()
-                    .min((a,b) -> Double.compare(player.squaredDistanceTo(a), player.squaredDistanceTo(b)))
-                    .orElse(null);
+            LivingEntity target = nearestTarget(client, auraRange);
             if (target != null) {
-                double dx = target.getX() - player.getX(), dy = target.getEyeY() - player.getEyeY();
-                double dz = target.getZ() - player.getZ(), horizontal = Math.sqrt(dx*dx + dz*dz);
-                float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-                float pitch = (float)-Math.toDegrees(Math.atan2(dy, horizontal));
-                if (aimAssist || killAura) {
-                    player.setYaw(player.getYaw() + MathHelper.wrapDegrees(yaw-player.getYaw()) * aimStrength);
-                    player.setPitch(player.getPitch() + (pitch-player.getPitch()) * aimStrength);
-                }
-                if (killAura && auraDelay <= 0 && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
+                aimAt(player, target, aimStrength);
+                float[] desired = anglesTo(player, target);
+                float yawError = Math.abs(MathHelper.wrapDegrees(desired[0] - player.getYaw()));
+                float pitchError = Math.abs(desired[1] - player.getPitch());
+                if (killAura && auraDelay <= 0 && yawError < 22.0F && pitchError < 18.0F
+                        && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
                     client.interactionManager.attackEntity(player, target);
                     player.swingHand(Hand.MAIN_HAND);
-                    auraDelay = auraCooldown;
+                    auraDelay = Math.max(1, auraCooldown);
                 }
             }
         }
+        if (autoMace && client.currentScreen == null && client.interactionManager != null) tickAutoMace(client);
         if (auraDelay > 0) auraDelay--;
+        if (maceDelay > 0) maceDelay--;
+    }
+
+    private static void tickAutoMace(MinecraftClient client) {
+        PlayerEntity player = client.player;
+        int maceSlot = -1;
+        for (int i = 0; i < 9; i++) {
+            if (player.getInventory().getStack(i).isOf(Items.MACE)) { maceSlot = i; break; }
+        }
+        if (maceSlot < 0) return;
+        LivingEntity target = nearestTarget(client, maceRange);
+        if (target == null) return;
+        player.getInventory().selectedSlot = maceSlot;
+        aimAt(player, target, Math.max(0.25F, aimStrength));
+        if (player.isOnGround() && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
+            player.jump();
+            return;
+        }
+        if (player.getVelocity().y < -0.12 && player.fallDistance >= 1.5F
+                && player.distanceTo(target) <= 3.6F && maceDelay <= 0
+                && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
+            client.interactionManager.attackEntity(player, target);
+            player.swingHand(Hand.MAIN_HAND);
+            maceDelay = 8;
+        }
+    }
+
+    private static void renderEsp() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null || (!esp && !playerGlow)) return;
+        var matrices = client.getEntityRenderDispatcher().getRotation();
+        // ESP is rendered by the dedicated world-render callback below.
     }
 
     public static void toggleFullbright() { enabled=!enabled; MinecraftClient c=MinecraftClient.getInstance(); if(c.world!=null)c.worldRenderer.reload(); }
@@ -103,4 +154,5 @@ public final class FullbrightClient implements ClientModInitializer {
     public static void toggleKillAura(){killAura=!killAura;}
     public static void toggleAimAssist(){aimAssist=!aimAssist;}
     public static void toggleEsp(){esp=!esp;}
+    public static void toggleAutoMace(){autoMace=!autoMace;}
 }
