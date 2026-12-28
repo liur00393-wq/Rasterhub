@@ -207,7 +207,7 @@ public final class FullbrightClient implements ClientModInitializer {
                 int color = entity instanceof PlayerEntity ? 0xFFB65CFF
                         : entity instanceof AnimalEntity ? 0xFF48E58A : 0xFFFF5B5B;
                 GizmoDrawing.box(entity.getBoundingBox().expand(0.04),
-                        DrawStyle.stroked(color, 2.0F)).ignoreOcclusion().withLifespan(2);
+                        DrawStyle.stroked(color, 2.0F)).ignoreOcclusion().withLifespan(100).fadeOut();
             }
         }
     }
