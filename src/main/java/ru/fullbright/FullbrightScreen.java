@@ -11,7 +11,7 @@ public final class FullbrightScreen extends Screen {
     private static final int BUTTON = 0xFF292536;
     private static final int BUTTON_ON = 0xFF56318A;
     private static final String[] CATEGORIES = {"Combat", "Movement", "Render", "Player", "Misc"};
-    private int selectedCategory = 1;
+    private int selectedCategory = 0;
 
     public FullbrightScreen() { super(Text.literal("RasterHub")); }
 
@@ -38,7 +38,10 @@ public final class FullbrightScreen extends Screen {
         context.drawText(textRenderer, CATEGORIES[selectedCategory], x, top + 39, PURPLE, false);
         int y = top + 62;
         switch (selectedCategory) {
-            case 0 -> drawInfo(context, x, y, "Combat modules are not enabled in this build.");
+            case 0 -> {
+                drawModule(context, x, y, "KillAura", FullbrightClient.killAura, "Auto attack nearby players");
+                drawModule(context, x, y + 39, "AimAssist", FullbrightClient.aimAssist, "Smoothly aim at nearby players");
+            }
             case 1 -> {
                 drawModule(context, x, y, "AutoSprint", FullbrightClient.autoSprint, "Sprint while moving forward");
                 drawModule(context, x, y + 39, "Speed", FullbrightClient.speed, "Small ground movement boost");
@@ -47,10 +50,11 @@ public final class FullbrightScreen extends Screen {
             }
             case 2 -> {
                 drawModule(context, x, y, "Fullbright", FullbrightClient.enabled, "Maximum world brightness");
-                drawModule(context, x, y + 39, "PlayerGlow", FullbrightClient.playerGlow, "Highlight other players");
+                drawModule(context, x, y + 39, "ESP", FullbrightClient.esp, "Outline nearby living entities");
+                drawModule(context, x, y + 78, "PlayerGlow", FullbrightClient.playerGlow, "Highlight nearby living entities");
             }
-            case 3 -> drawInfo(context, x, y, "Player utilities are being developed.");
-            case 4 -> drawInfo(context, x, y, "No additional utilities in this build.");
+            case 3 -> drawInfo(context, x, y, "InventoryMove is not implemented yet.");
+            case 4 -> drawInfo(context, x, y, "More modules are still being added.");
         }
         context.drawText(textRenderer, "INSERT  -  close", left + 12, bottom - 17, 0xFFAAA4B8, false);
     }
@@ -81,6 +85,11 @@ public final class FullbrightScreen extends Screen {
             int x = left + 111, y = top + 62;
             if (mx >= x && mx <= x + 220) {
                 int row = (int) ((my - y) / 39);
+                if (selectedCategory == 0 && row >= 0 && row <= 1 && my >= y + row * 39 && my <= y + row * 39 + 34) {
+                    if (row == 0) FullbrightClient.toggleKillAura();
+                    else FullbrightClient.toggleAimAssist();
+                    return true;
+                }
                 if (selectedCategory == 1 && row >= 0 && row <= 3 && my >= y + row * 39 && my <= y + row * 39 + 34) {
                     switch (row) {
                         case 0 -> FullbrightClient.toggleAutoSprint();
@@ -92,7 +101,8 @@ public final class FullbrightScreen extends Screen {
                 }
                 if (selectedCategory == 2) {
                     if (my >= y && my <= y + 34) { FullbrightClient.toggleFullbright(); return true; }
-                    if (my >= y + 39 && my <= y + 73) { FullbrightClient.togglePlayerGlow(); return true; }
+                    if (my >= y + 39 && my <= y + 73) { FullbrightClient.toggleEsp(); return true; }
+                    if (my >= y + 78 && my <= y + 112) { FullbrightClient.togglePlayerGlow(); return true; }
                 }
             }
         }
