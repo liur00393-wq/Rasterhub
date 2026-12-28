@@ -20,12 +20,8 @@ public final class FullbrightScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0x99000000);
-
-        int left = width / 2 - 150;
-        int top = height / 2 - 94;
-        int right = left + 300;
-        int bottom = top + 188;
-
+        int left = width / 2 - 150, top = height / 2 - 94;
+        int right = left + 300, bottom = top + 188;
         context.fill(left, top, right, bottom, PANEL);
         context.fill(left, top, right, top + 2, PURPLE);
         context.fill(left, top + 25, left + 88, bottom, 0xE0100F18);
@@ -42,46 +38,46 @@ public final class FullbrightScreen extends Screen {
 
         int contentX = left + 102;
         context.drawText(textRenderer, CATEGORIES[selectedCategory], contentX, top + 39, PURPLE, false);
-
         if (selectedCategory == 2) {
-            int bx = contentX;
-            int by = top + 61;
-            context.fill(bx, by, bx + 181, by + 34, FullbrightClient.enabled ? BUTTON_ON : BUTTON);
-            context.drawText(textRenderer, "Fullbright", bx + 10, by + 6, 0xFFFFFFFF, false);
-            context.drawText(textRenderer, FullbrightClient.enabled ? "ON" : "OFF",
-                    bx + 145, by + 6, PURPLE, false);
-            context.drawText(textRenderer, "Maximum world brightness", bx + 10, by + 20,
-                    0xFFAAA4B8, false);
+            drawModule(context, contentX, top + 61, "Fullbright", FullbrightClient.enabled,
+                    "Maximum world brightness");
+        } else if (selectedCategory == 1) {
+            drawModule(context, contentX, top + 61, "AutoSprint", FullbrightClient.autoSprint,
+                    "Sprint while moving forward");
         } else {
-            context.drawText(textRenderer, "Modules will appear here", contentX, top + 67,
+            context.drawText(textRenderer, "No modules implemented yet", contentX, top + 67,
                     0xFFAAA4B8, false);
         }
-
         context.drawText(textRenderer, "INSERT  -  close", left + 12, bottom - 17, 0xFFAAA4B8, false);
+    }
+
+    private void drawModule(DrawContext context, int x, int y, String name, boolean active, String description) {
+        context.fill(x, y, x + 181, y + 34, active ? BUTTON_ON : BUTTON);
+        context.drawText(textRenderer, name, x + 10, y + 6, 0xFFFFFFFF, false);
+        context.drawText(textRenderer, active ? "ON" : "OFF", x + 145, y + 6, PURPLE, false);
+        context.drawText(textRenderer, description, x + 10, y + 20, 0xFFAAA4B8, false);
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubleClick) {
-        double mouseX = click.x();
-        double mouseY = click.y();
+        double mouseX = click.x(), mouseY = click.y();
         if (click.button() == 0) {
-            int left = width / 2 - 150;
-            int top = height / 2 - 94;
-
+            int left = width / 2 - 150, top = height / 2 - 94;
             for (int i = 0; i < CATEGORIES.length; i++) {
                 int y = top + 36 + i * 27;
-                if (mouseX >= left + 7 && mouseX <= left + 81
-                        && mouseY >= y - 4 && mouseY <= y + 17) {
+                if (mouseX >= left + 7 && mouseX <= left + 81 && mouseY >= y - 4 && mouseY <= y + 17) {
                     selectedCategory = i;
                     return true;
                 }
             }
-
-            if (selectedCategory == 2) {
-                int bx = left + 102;
-                int by = top + 61;
-                if (mouseX >= bx && mouseX <= bx + 181 && mouseY >= by && mouseY <= by + 34) {
+            int bx = left + 102, by = top + 61;
+            if (mouseX >= bx && mouseX <= bx + 181 && mouseY >= by && mouseY <= by + 34) {
+                if (selectedCategory == 2) {
                     FullbrightClient.toggle();
+                    return true;
+                }
+                if (selectedCategory == 1) {
+                    FullbrightClient.toggleAutoSprint();
                     return true;
                 }
             }
