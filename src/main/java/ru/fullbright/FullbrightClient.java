@@ -24,7 +24,8 @@ public final class FullbrightClient implements ClientModInitializer {
     public static boolean killAura, aimAssist, esp, autoMace;
     public static boolean auraPlayers = true, auraAnimals = false, auraHostile = false;
     public static boolean espPlayers = true, espAnimals = true, espHostile = true;
-    public static int auraCooldown = 10;
+    public static int auraCooldown = 10, maceCooldown = 8;
+    public static float maceFallHeight = 1.5F;
     public static double auraRange = 4.2, espRange = 48.0, speedMultiplier = 1.18, maceRange = 5.0;
     public static float aimStrength = 0.35F;
     public static float noFallThreshold = 2.0F;
@@ -181,12 +182,12 @@ public final class FullbrightClient implements ClientModInitializer {
         float[] desired = anglesTo(player, target);
         float yawError = Math.abs(MathHelper.wrapDegrees(desired[0] - silentYaw));
         float pitchError = Math.abs(desired[1] - silentPitch);
-        if (player.getVelocity().y < -0.08 && player.fallDistance >= 1.5F
+        if (player.getVelocity().y < -0.08 && player.fallDistance >= maceFallHeight
                 && player.distanceTo(target) <= 3.8F && yawError < 14.0F && pitchError < 14.0F
                 && maceDelay <= 0 && player.getAttackCooldownProgress(0.0F) >= 1.0F) {
             client.interactionManager.attackEntity(player, target);
             player.swingHand(Hand.MAIN_HAND);
-            maceDelay = 8;
+            maceDelay = maceCooldown;
             macePhase = 0;
         } else if (macePhaseTicks > 80) {
             macePhase = 0;
