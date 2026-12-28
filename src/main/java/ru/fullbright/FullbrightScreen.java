@@ -1,5 +1,6 @@
 package ru.fullbright;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -36,7 +37,11 @@ public final class FullbrightScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubleClick) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
+
         int left = width / 2 - 105;
         int top = height / 2 - 62;
         if (button == 0 && mouseX >= left + 14 && mouseX <= left + 196
@@ -44,7 +49,7 @@ public final class FullbrightScreen extends Screen {
             FullbrightClient.toggle();
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubleClick);
     }
 
     @Override
