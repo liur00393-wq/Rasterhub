@@ -49,12 +49,12 @@ public final class FullbrightScreen extends Screen {
         if(click.button()!=0)return super.mouseClicked(click,dbl);
         double mx=click.x(),my=click.y();int l=width/2-174,t=height/2-119;
         for(int i=0;i<CATS.length;i++){int yy=t+35+i*28;if(mx>=l+7&&mx<=l+89&&my>=yy-3&&my<=yy+18){category=i;return true;}}
-        int x=l+108,y=t+61;if(mx<x||mx>x+222)return super.mouseClicked(click,dbl);
+        int x=l+108,y=t+39;if(mx<x||mx>x+222)return super.mouseClicked(click,dbl);
         int row=(int)((my-y)/39);
         if(category==0&&row>=0&&row<2&&my<=y+row*39+34){if(row==0)FullbrightClient.toggleKillAura();else FullbrightClient.toggleAimAssist();return true;}
         if(category==1&&row>=0&&row<4&&my<=y+row*39+34){switch(row){case 0->FullbrightClient.toggleAutoSprint();case 1->FullbrightClient.toggleSpeed();case 2->FullbrightClient.toggleNoFall();case 3->FullbrightClient.toggleCreativeFly();}return true;}
         if(category==2){if(my>=y&&my<=y+34){FullbrightClient.toggleFullbright();return true;}if(my>=y+39&&my<=y+73){FullbrightClient.toggleEsp();return true;}if(my>=y+78&&my<=y+112){FullbrightClient.togglePlayerGlow();return true;}}
-        if(category==5){int sy=t+61;int sr=(int)((my-sy)/20);if(my<sy||sr<0||sr>6)return super.mouseClicked(click,dbl);
+        if(category==5){int sy=t+39;int sr=(int)((my-sy)/20);if(my<sy||sr<0||sr>6)return super.mouseClicked(click,dbl);
             if(settingsPage==0)switch(sr){case 0->FullbrightClient.auraPlayers=!FullbrightClient.auraPlayers;case 1->FullbrightClient.auraAnimals=!FullbrightClient.auraAnimals;case 2->FullbrightClient.auraHostile=!FullbrightClient.auraHostile;case 3->FullbrightClient.auraCooldown=FullbrightClient.auraCooldown>=40?1:FullbrightClient.auraCooldown+1;case 4->FullbrightClient.auraRange=FullbrightClient.auraRange>=6?2:FullbrightClient.auraRange+0.5;case 5->FullbrightClient.aimStrength=FullbrightClient.aimStrength>=0.9F?0.1F:FullbrightClient.aimStrength+0.1F;case 6->settingsPage=1;}
             else switch(sr){case 0->FullbrightClient.speedMultiplier=FullbrightClient.speedMultiplier>=2.0?1.05:FullbrightClient.speedMultiplier+0.1;case 1->FullbrightClient.noFallThreshold=FullbrightClient.noFallThreshold>=5?0.5F:FullbrightClient.noFallThreshold+0.5F;case 2->FullbrightClient.espPlayers=!FullbrightClient.espPlayers;case 3->FullbrightClient.espAnimals=!FullbrightClient.espAnimals;case 4->FullbrightClient.espHostile=!FullbrightClient.espHostile;case 5->FullbrightClient.espRange=FullbrightClient.espRange>=128?16:FullbrightClient.espRange+16;case 6->settingsPage=0;}
             return true;
