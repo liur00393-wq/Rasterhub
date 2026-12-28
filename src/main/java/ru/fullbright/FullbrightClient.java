@@ -43,7 +43,7 @@ public final class FullbrightClient implements ClientModInitializer {
             }
             tickModules(client);
         });
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> renderEsp());
+        WorldRenderEvents.AFTER_ENTITIES.register(FullbrightClient::renderEsp);
     }
 
     private static boolean isHostile(LivingEntity e) {
@@ -138,11 +138,29 @@ public final class FullbrightClient implements ClientModInitializer {
         }
     }
 
-    private static void renderEsp() {
+    private static void renderEsp(net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || (!esp && !playerGlow)) return;
-        var matrices = client.getEntityRenderDispatcher().getRotation();
-        // ESP is rendered by the dedicated world-render callback below.
+        if (client.player == null || client.world == null || (!esp && !playerGlow)
+                || context.matrices() == null || context.consumers() == null) return;
+        MatrixStack matrices = context.matrices();
+        Vec3d camera = client.gameRenderer.getCamera().getPos();
+        VertexConsumer lines = context.consumers().getBuffer(RenderLayer.getLines());
+        matrices.push();
+        matrices.translate(-camera.x, -camera.y, -camera.z);
+        for (LivingEntity entity : client.world.getEntitiesByClass(LivingEntity.class,
+                client.player.getBoundingBox().expand(espRange),
+                e -> e != client.player && e.isAlive() && client.player.distanceTo(e) <= espRange)) {
+            boolean show = entity instanceof PlayerEntity ? (espPlayers || playerGlow)
+                    : entity instanceof AnimalEntity ? (espAnimals || playerGlow)
+                    : (espHostile || playerGlow) && isHostile(entity);
+            if (!show) continue;
+            float red = entity instanceof PlayerEntity ? 0.75F : entity instanceof AnimalEntity ? 0.25F : 1.0F;
+            float green = entity instanceof PlayerEntity ? 0.25F : entity instanceof AnimalEntity ? 1.0F : 0.2F;
+            float blue = entity instanceof PlayerEntity ? 1.0F : entity instanceof AnimalEntity ? 0.35F : 0.15F;
+            WorldRenderer.drawBox(matrices, lines, entity.getBoundingBox().expand(0.04),
+                    red, green, blue, 0.95F);
+        }
+        matrices.pop();
     }
 
     public static void toggleFullbright() { enabled=!enabled; MinecraftClient c=MinecraftClient.getInstance(); if(c.world!=null)c.worldRenderer.reload(); }
