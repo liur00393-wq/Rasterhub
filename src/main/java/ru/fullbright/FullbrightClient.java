@@ -157,14 +157,11 @@ public final class FullbrightClient implements ClientModInitializer {
             // it in the same tick so the visible camera never stays pointed downward.
             float savedYaw = player.getYaw();
             float savedPitch = player.getPitch();
-            try {
-                player.setYaw(savedYaw);
-                player.setPitch(90.0F);
-                client.interactionManager.interactItem(player, Hand.MAIN_HAND);
-            } finally {
-                player.setYaw(savedYaw);
-                player.setPitch(savedPitch);
-            }
+            // The server uses the last rotation packet to calculate Wind Charge direction.
+            // Send a downward server rotation BEFORE the use-item packet.
+            sendSilentRotation(client, player, savedYaw, 90.0F);
+            client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+            // Keep the local camera untouched; the next Auto Mace phase silently aims at target.
             player.swingHand(Hand.MAIN_HAND);
             macePhase = 1;
             macePhaseTicks = 0;
