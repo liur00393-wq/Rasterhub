@@ -152,9 +152,19 @@ public final class FullbrightClient implements ClientModInitializer {
             // Auto Mace requires both items in the hotbar.
             if (maceSlot < 0 || windSlot < 0 || maceDelay > 0 || !player.isOnGround()) return;
             selectSlot(client, player, windSlot);
-            // Throw the Wind Charge straight down without moving the local camera.
-            sendSilentRotation(client, player, player.getYaw(), 90.0F);
-            client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+            // interactItem builds its packet from the player's current rotation.
+            // Temporarily set pitch only while creating/sending that packet, then restore
+            // it in the same tick so the visible camera never stays pointed downward.
+            float savedYaw = player.getYaw();
+            float savedPitch = player.getPitch();
+            try {
+                player.setYaw(savedYaw);
+                player.setPitch(90.0F);
+                client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+            } finally {
+                player.setYaw(savedYaw);
+                player.setPitch(savedPitch);
+            }
             player.swingHand(Hand.MAIN_HAND);
             macePhase = 1;
             macePhaseTicks = 0;
